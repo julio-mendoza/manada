@@ -24,7 +24,6 @@ Feature: Flujo completo con validacion
     And los datos de la reserva numero 1 no han cambiado
     And los datos de la reserva numero 2 han cambiado
     And los datos de la reserva numero 3 no han cambiado
-    # When elimino las reservas creadas
-    # And consulto las reservas eliminadas
-    # Then las reservas no existen
+    And elimino las reservas creadas
+    And las reservas no existen
     

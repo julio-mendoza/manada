@@ -9,6 +9,7 @@ import static org.hamcrest.CoreMatchers.not;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import io.cucumber.datatable.DataTable;
 import io.cucumber.java.en.Then;
@@ -16,14 +17,17 @@ import io.cucumber.java.en.When;
 import io.restassured.response.Response;
 import models.Booking;
 import models.BookingDates;
+import net.serenitybdd.rest.Ensure;
 import net.serenitybdd.screenplay.Actor;
 import net.serenitybdd.screenplay.rest.abilities.CallAnApi;
 import questions.ObtenerCampo;
 import questions.ObtenerElServicioEstaDisponible;
+import questions.ObtenerLaReservaNoExiste;
 import questions.ObtenerStatus;
 import tasks.ActualizarBookingCompleto;
 import tasks.ConsultarBooking;
 import tasks.CrearMultplesBookings;
+import tasks.EliminarBooking;
 import tasks.ValidarDisponibilidadServicio;
 import tasks.request.RequestActualizarBooking;
 
@@ -147,4 +151,29 @@ public class FlujoCompletoConValidacionSteps {
         );
     }
 
+    @When("elimino las reservas creadas")
+    public void elimino_las_reservas_creadas() {
+        Set<Integer> numeroReservas = actor.recall("numeroReservas");
+        for(int numeroReserva : numeroReservas) {
+            givenThat(actor).wasAbleTo(
+                EliminarBooking.conBookingId(
+                    actor.recall("bookingId" + numeroReserva)
+                )
+            );
+        }
+    }
+
+    @Then("las reservas no existen")
+    public void las_reservas_no_existen() {
+        Set<Integer> numeroReservas = actor.recall("numeroReservas");
+        for(int numeroReserva : numeroReservas) {
+            int bookingId = actor.recall("bookingId" + numeroReserva);
+            givenThat(actor).wasAbleTo(
+                ConsultarBooking.byId(bookingId)
+            );
+            then(actor).should(
+                seeThat("La Reserva no existe",
+                    ObtenerLaReservaNoExiste.value(), equalTo(true)));
+        }
+    }
 }

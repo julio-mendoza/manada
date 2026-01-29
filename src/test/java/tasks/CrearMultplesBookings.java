@@ -37,5 +37,6 @@ public class CrearMultplesBookings implements Task {
             actor.remember("bookingId" + numero, bookingResponse.getBookingid());
             actor.remember("response" + numero, bookingResponse.getBooking());
         }
+        actor.remember("numeroReservas", bookings.keySet());
     }
 }
