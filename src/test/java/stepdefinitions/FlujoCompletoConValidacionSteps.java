@@ -4,20 +4,28 @@ import static net.serenitybdd.screenplay.GivenWhenThen.givenThat;
 import static net.serenitybdd.screenplay.GivenWhenThen.seeThat;
 import static net.serenitybdd.screenplay.GivenWhenThen.then;
 import static org.hamcrest.CoreMatchers.equalTo;
+import static org.hamcrest.CoreMatchers.not;
+
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 
 import io.cucumber.datatable.DataTable;
 import io.cucumber.java.en.Then;
 import io.cucumber.java.en.When;
 import io.restassured.response.Response;
+import models.Booking;
+import models.BookingDates;
 import net.serenitybdd.screenplay.Actor;
 import net.serenitybdd.screenplay.rest.abilities.CallAnApi;
+import questions.ObtenerCampo;
 import questions.ObtenerElServicioEstaDisponible;
 import questions.ObtenerStatus;
 import tasks.ActualizarBookingCompleto;
-import tasks.CrearBooking;
+import tasks.ConsultarBooking;
+import tasks.CrearMultplesBookings;
 import tasks.ValidarDisponibilidadServicio;
 import tasks.request.RequestActualizarBooking;
-import tasks.request.RequestCrearBooking;
 
 public class FlujoCompletoConValidacionSteps {
     private Actor actor;
@@ -40,27 +48,25 @@ public class FlujoCompletoConValidacionSteps {
 
     @When("creo multiples reservas:")
     public void creo_multiples_reservas(DataTable dataTable) {
-        var reservas = dataTable.asMaps(String.class, String.class);
+        List<Map<String, String>> reservas = dataTable.asMaps(String.class, String.class);
+        Map<Integer, Booking> bookings = new HashMap<>();
+
         for (var reserva : reservas) {
-            actor.attemptsTo(
-                RequestCrearBooking.conDatos(
+            bookings.put(
+                Integer.valueOf(reserva.get("numero")),
+                new Booking(
                     reserva.get("nombre"),
                     reserva.get("apellido"),
                     Integer.valueOf(reserva.get("precioTotal")),
                     Boolean.valueOf(reserva.get("pagado")),
-                    reserva.get("fechaInicio"),
-                    reserva.get("fechaFin"),
+                    new BookingDates(reserva.get("fechaInicio"), reserva.get("fechaFin")),
                     reserva.get("adicionales")
-                )
-            );
-            givenThat(actor).wasAbleTo(
-                CrearBooking.withData(actor.recall("requestBody"))
-            );
-            Response response = actor.recall("lastResponse");
-            int bookingId = response.jsonPath().getInt("bookingid");
-            actor.remember("bookingId" + reserva.get("numero"), bookingId);
-            actor.remember("response" + reserva.get("numero"), response);
+                ));
         }
+
+        givenThat(actor).wasAbleTo(
+            CrearMultplesBookings.conBookings(bookings)
+        );
     }
 
     @When("actualizo la reserva numero {int} con los siguientes datos:")
@@ -86,34 +92,59 @@ public class FlujoCompletoConValidacionSteps {
 
     @Then("la reserva se actualiza completamente")
     public void la_reserva_se_actualiza_completamente() {
-        actor = CrearReserva.actor;
         then(actor).should(
                 seeThat("codigo de respuesta", ObtenerStatus.value(), equalTo(200))
         );
     }
 
     @Then("los datos de la reserva numero {int} no han cambiado")
-    public void los_datos_de_la_reserva_numero_no_han_cambiado(int i) {
-        // Write code here that turns the phrase above into concrete actions
+    public void los_datos_de_la_reserva_numero_no_han_cambiado(int numeroReserva) {
+        givenThat(actor).wasAbleTo(
+                ConsultarBooking.byId(actor.recall("bookingId" + numeroReserva))
+        );
+        Booking datosReserva = actor.recall("response" + numeroReserva);
+
+        then(actor).should(
+                seeThat("El nombre de la reserva", 
+                    ObtenerCampo.llamado("firstname"), equalTo(datosReserva.getFirstname())),
+                seeThat("El apellido de la reserva",
+                    ObtenerCampo.llamado("lastname"), equalTo(datosReserva.getLastname())),
+                seeThat("El precio total de la reserva", 
+                    ObtenerCampo.llamado("totalprice"), equalTo(String.valueOf(datosReserva.getTotalprice()))),
+                seeThat("El depósito pagado de la reserva",
+                    ObtenerCampo.llamado("depositpaid"), equalTo(String.valueOf(datosReserva.getDepositpaid()))),
+                seeThat("La fecha de entrada de la reserva",
+                    ObtenerCampo.llamado("bookingdates.checkin"), equalTo(datosReserva.getBookingdates().getCheckin())),
+                seeThat("La fecha de salida de la reserva",
+                    ObtenerCampo.llamado("bookingdates.checkout"), equalTo(datosReserva.getBookingdates().getCheckout())),
+                seeThat("Los Adicionales de la reserva",
+                    ObtenerCampo.llamado("additionalneeds"), equalTo(datosReserva.getAdditionalneeds()))
+        );
     }
 
     @Then("los datos de la reserva numero {int} han cambiado")
-    public void los_datos_de_la_reserva_numero_han_cambiado(int i) {
-        // Write code here that turns the phrase above into concrete actions
+    public void los_datos_de_la_reserva_numero_han_cambiado(int numeroReserva) {
+        givenThat(actor).wasAbleTo(
+                ConsultarBooking.byId(actor.recall("bookingId" + numeroReserva))
+        );
+        Booking datosReserva = actor.recall("response" + numeroReserva);
+        
+        then(actor).should(
+                seeThat("El nombre de la reserva", 
+                    ObtenerCampo.llamado("firstname"), not(equalTo(datosReserva.getFirstname()))),
+                seeThat("El apellido de la reserva",
+                    ObtenerCampo.llamado("lastname"), not(equalTo(datosReserva.getLastname()))),
+                seeThat("El precio total de la reserva", 
+                    ObtenerCampo.llamado("totalprice"), not(equalTo(String.valueOf(datosReserva.getTotalprice())))),
+                seeThat("El depósito pagado de la reserva",
+                    ObtenerCampo.llamado("depositpaid"), not(equalTo(String.valueOf(datosReserva.getDepositpaid())))),
+                seeThat("La fecha de entrada de la reserva",
+                    ObtenerCampo.llamado("bookingdates.checkin"), not(equalTo(datosReserva.getBookingdates().getCheckin()))),
+                seeThat("La fecha de salida de la reserva",
+                    ObtenerCampo.llamado("bookingdates.checkout"), not(equalTo(datosReserva.getBookingdates().getCheckout()))),
+                seeThat("Los Adicionales de la reserva",
+                    ObtenerCampo.llamado("additionalneeds"), not(equalTo(datosReserva.getAdditionalneeds())))
+        );
     }
 
-    
-
-    
-
-   
-
-    // @Then("guardo los datos de la reserva #{int}")
-    // public void guardo_los_datos_de_la_reserva_creada(int numeroReserva) {
-    //     actor = CrearReserva.actor;
-    //     Response response = (Response)actor.recall("lastResponse");
-    //     int bookingId = response.jsonPath().getInt("bookingid");
-    //     actor.remember("bookingId" + numeroReserva, bookingId);
-    //     actor.remember("response" + numeroReserva, response);
-    // }
 }
